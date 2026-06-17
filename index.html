@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Игры с друзьями</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎮</text></svg>">
+
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,800;0,900;1,700;1,800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #09090c;
+    --surface:   #111116;
+    --border:    #2a2a35;
+    --gold:      #c9a96e;
+    --gold-dim:  #7a6240;
+    --red:       #8b1a1a;
+    --red-glow:  #b02020;
+    --text:      #ccc8be;
+    --text-muted:#6b6660;
+    --soon:      #3a3050;
+    --soon-text: #9080c0;
+  }
+
+  /* ── BASE ── */
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Playfair Display', serif;
+    font-weight: 700;
+    min-height: 100vh;
+    padding: 0 0 80px;
+    opacity: 0;
+    transition: opacity .6s ease;
+  }
+  body.ready { opacity: 1; }
+
+  /* ── FADE-IN ANIMATION SYSTEM ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(22px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+  @keyframes lineGrow {
+    from { transform: scaleX(0); transform-origin: left; }
+    to   { transform: scaleX(1); transform-origin: left; }
+  }
+  @keyframes glowPulse {
+    0%, 100% { opacity: .18; }
+    50%       { opacity: .28; }
+  }
+
+  .anim-fade-up {
+    opacity: 0;
+    animation: fadeUp .7s cubic-bezier(.22,.68,0,1.1) forwards;
+  }
+  .anim-fade {
+    opacity: 0;
+    animation: fadeIn .8s ease forwards;
+  }
+
+  /* ── HEADER ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 52px 40px 40px;
+    position: relative;
+    overflow: hidden;
+  }
+  header::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 60% 80% at 50% -20%, rgba(139,26,26,.18) 0%, transparent 70%);
+    pointer-events: none;
+    animation: glowPulse 4s ease-in-out infinite;
+  }
+  .header-inner {
+    max-width: 860px;
+    margin: 0 auto;
+    position: relative;
+  }
+  .eyebrow {
+    font-family: 'Playfair Display', serif;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .22em;
+    text-transform: uppercase;
+    color: var(--red-glow);
+    margin-bottom: 18px;
+    animation-delay: .1s;
+  }
+  h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(32px, 5vw, 58px);
+    font-weight: 800;
+    line-height: 1.08;
+    color: var(--gold);
+    letter-spacing: -.01em;
+    animation-delay: .25s;
+    /* cursor blink on h1 handled via JS typewriter */
+  }
+  h1 em {
+    font-style: italic;
+    color: #e8d9b8;
+  }
+  .header-meta {
+    margin-top: 20px;
+    font-size: 13px;
+    color: var(--text-muted);
+    display: flex;
+    gap: 32px;
+    flex-wrap: wrap;
+    animation-delay: .55s;
+  }
+  .header-meta span { display: flex; align-items: center; gap: 6px; }
+  .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--red-glow); flex-shrink: 0; }
+  .dot.soon { background: var(--soon-text); }
+
+  /* ── MAIN ── */
+  main {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 0 40px;
+  }
+
+  /* ── SECTION ── */
+  .section-label {
+    margin-top: 52px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    margin-bottom: 4px;
+  }
+  .section-label h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  .section-label .count {
+    font-size: 11px;
+    color: var(--gold-dim);
+    font-style: italic;
+    font-family: 'Playfair Display', serif;
+    font-weight: 700;
+  }
+
+  /* ── GRID ── */
+  .game-grid {
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-auto-rows: 90px;
+    gap: 10px;
+    margin-top: 16px;
+  }
+
+  /* ── TILE ── */
+  .game-item {
+    opacity: 0;
+    transform: translateY(18px) scale(.97);
+    transition:
+      opacity   .5s cubic-bezier(.22,.68,0,1.1),
+      transform .5s cubic-bezier(.22,.68,0,1.1);
+  }
+  .game-item.visible {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  .game-link {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 10px 12px 9px;
+    width: 100%;
+    height: 100%;
+    text-decoration: none;
+    color: inherit;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    position: relative;
+    overflow: hidden;
+    transition:
+      border-color .25s,
+      background   .25s,
+      box-shadow   .25s;
+  }
+  .game-link::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(201,169,110,.09) 0%, transparent 70%);
+    opacity: 0;
+    transition: opacity .3s;
+    pointer-events: none;
+  }
+  .game-link:hover {
+    border-color: var(--gold-dim);
+    background: #16161c;
+    box-shadow: 0 0 0 1px rgba(201,169,110,.12), inset 0 1px 0 rgba(201,169,110,.08);
+  }
+  .game-link:hover::before { opacity: 1; }
+  .game-link:hover .game-num  { color: var(--gold); }
+  .game-link:hover .game-name { color: #fff; }
+  .game-link:hover .arrow     { opacity: 1; transform: translate(0,0); color: var(--gold); }
+
+  .game-num {
+    font-family: 'Playfair Display', serif;
+    font-style: italic;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    transition: color .2s;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  .game-name {
+    font-family: 'Playfair Display', serif;
+    font-weight: 700;
+    color: var(--text);
+    transition: color .2s;
+    line-height: 1.28;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    padding: 4px 0 2px;
+  }
+
+  .tile-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+
+  .arrow {
+    font-size: 14px;
+    opacity: 0;
+    transform: translate(-5px, 2px);
+    transition: opacity .2s, transform .2s, color .2s;
+    color: var(--gold);
+    font-family: 'Playfair Display', serif;
+    font-weight: 700;
+  }
+
+  /* ── SOON VARIANT ── */
+  .game-item.soon .game-link {
+    border-color: rgba(144,128,192,.18);
+    background: rgba(58,48,80,.25);
+  }
+  .game-item.soon .game-link:hover {
+    border-color: rgba(144,128,192,.45);
+    background: rgba(58,48,80,.45);
+    box-shadow: 0 0 0 1px rgba(144,128,192,.15), inset 0 1px 0 rgba(144,128,192,.08);
+  }
+  .game-item.soon .game-link::before {
+    background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(144,128,192,.07) 0%, transparent 70%);
+  }
+  .game-item.soon .game-link:hover .game-num  { color: var(--soon-text); }
+  .game-item.soon .game-link:hover .game-name { color: #c4b8e8; }
+  .game-item.soon .game-link:hover .arrow { color: var(--soon-text); }
+  .game-item.soon .game-name { color: #7a7090; }
+
+  .badge {
+    font-size: 8px;
+    font-weight: 700;
+    font-family: 'Playfair Display', serif;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--soon-text);
+    background: rgba(90,70,160,.18);
+    border: 1px solid rgba(144,128,192,.25);
+    border-radius: 3px;
+    padding: 2px 6px;
+    flex-shrink: 0;
+  }
+
+  /* ── TYPEWRITER CURSOR ── */
+  .tw-cursor {
+    display: inline-block;
+    width: 2px;
+    background: var(--gold);
+    margin-left: 3px;
+    vertical-align: baseline;
+    animation: cursorBlink .75s step-end infinite;
+    border-radius: 1px;
+  }
+  @keyframes cursorBlink {
+    0%, 100% { opacity: 1; }
+    50%       { opacity: 0; }
+  }
+
+  /* ── FOOTER ── */
+  footer {
+    max-width: 860px;
+    margin: 60px auto 0;
+    padding: 0 40px;
+    border-top: 1px solid var(--border);
+    padding-top: 24px;
+    font-size: 11px;
+    color: var(--text-muted);
+    letter-spacing: .05em;
+    font-family: 'Playfair Display', serif;
+    font-style: italic;
+    font-weight: 700;
+  }
+
+  @media (max-width: 700px) {
+    header, main, footer { padding-left: 20px; padding-right: 20px; }
+    header { padding-top: 36px; padding-bottom: 28px; }
+    .game-grid { grid-template-columns: repeat(2, 1fr); grid-auto-rows: 90px; gap: 8px; }
+    .header-meta { gap: 16px; font-size: 12px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .game-item, .anim-fade-up, .anim-fade { animation: none; transition: none; opacity: 1; transform: none; }
+    .tw-cursor { animation: none; }
+    body { opacity: 1; transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <p class="eyebrow anim-fade-up" style="animation-delay:.1s">Co-op Horror · Список для компании</p>
+    <h1 class="anim-fade-up" style="animation-delay:.3s" id="hero-title" aria-label="Игры, в которые страшно одному"></h1>
+    <div class="header-meta anim-fade-up" style="animation-delay:.7s">
+      <span><span class="dot"></span>24 вышедшие игры</span>
+      <span><span class="dot soon"></span>8 скоро выйдут</span>
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <div class="section-label anim-fade-up" id="sl-released" style="opacity:0">
+    <h2>Доступны сейчас</h2>
+    <span class="count">24 игры</span>
+  </div>
+
+  <ul class="game-grid" id="released"></ul>
+
+  <div class="section-label anim-fade-up" id="sl-soon" style="opacity:0">
+    <h2>Скоро выйдут</h2>
+    <span class="count">8 игр</span>
+  </div>
+
+  <ul class="game-grid" id="soon"></ul>
+
+</main>
+
+<footer>Нажми на название — откроется страница игры в Steam.</footer>
+
+<script>
+const released = [
+  { n:1,  name:"The Other Side",                       url:"https://store.steampowered.com/app/2764750/The_Other_Side/" },
+  { n:2,  name:"Project Unknown",                       url:"https://store.steampowered.com/app/2115390/Project_Unknown/" },
+  { n:3,  name:"Don't Panic Together",                  url:"https://store.steampowered.com/app/4359800/Dont_Panic_Together/" },
+  { n:4,  name:"Fear Therapy",                          url:"https://store.steampowered.com/app/1695840/Fear_Therapy/" },
+  { n:5,  name:"Unpossess: Exorcism Simulator",         url:"https://store.steampowered.com/app/2976900/Unpossess_Exorcism_Simulator/" },
+  { n:6,  name:"Anomaly Exit",                          url:"https://store.steampowered.com/app/2232600/Anomaly_Exit/" },
+  { n:7,  name:"INVITATION To FEAR",                    url:"https://store.steampowered.com/app/1802330/INVITATION_To_FEAR/" },
+  { n:8,  name:"Не подглядывай",                        url:"https://store.steampowered.com/app/3634220/Ne_podglyadyvaj/" },
+  { n:9,  name:"University 33",                         url:"https://store.steampowered.com/app/4388920/University_33/" },
+  { n:10, name:"LockYourDoor",                          url:"https://store.steampowered.com/app/3004140/LockYourDoor/" },
+  { n:11, name:"Lost Lullabies: The Orphanage Chronicles", url:"https://store.steampowered.com/app/2903710/Lost_Lullabies_The_Orphanage_Chronicles/" },
+  { n:12, name:"EXPEDITION TO THE BACKROOMS",            url:"https://store.steampowered.com/app/3038290/EXPEDITION_TO_THE_BACKROOMS/" },
+  { n:13, name:"Emily Wants To Play",                   url:"https://store.steampowered.com/app/416590/Emily_Wants_To_Play/" },
+  { n:14, name:"Sign of Silence",                       url:"https://store.steampowered.com/app/1346070/Sign_of_Silence/" },
+  { n:15, name:"HUSHED",                                url:"https://store.steampowered.com/app/4532140/HUSHED/" },
+  { n:16, name:"Horror Squad",                          url:"https://store.steampowered.com/app/1506620/Horror_Squad/" },
+  { n:17, name:"Inout",                                 url:"https://store.steampowered.com/app/2072640/Inout/" },
+  { n:18, name:"Deadly Broadcast",                      url:"https://store.steampowered.com/app/1627850/Deadly_Broadcast/" },
+  { n:19, name:"Escape First 2",                        url:"https://store.steampowered.com/app/1094060/Escape_First_2/" },
+  { n:20, name:"Forsake: Urban Horror",                 url:"https://store.steampowered.com/app/1785120/Forsake_Urban_horror/" },
+  { n:21, name:"Sinister Night",                        url:"https://store.steampowered.com/app/1979460/Sinister_Night/" },
+  { n:22, name:"Triangle — Cursed Town",                url:"https://store.steampowered.com/app/3266950/Triangle__Cursed_Town/" },
+  { n:23, name:"Chased by Darkness",                    url:"https://store.steampowered.com/app/1595710/Chased_by_Darkness/" },
+  { n:28, name:"Nightfall Secrets",                     url:"https://store.steampowered.com/app/3356970/Nightfall_Secrets/" },
+];
+
+const soon = [
+  { n:24, name:"Maledictum",           url:"https://store.steampowered.com/app/4251030/Maledictum/" },
+  { n:25, name:"Silentia",             url:"https://store.steampowered.com/app/4443820/Silentia/" },
+  { n:26, name:"BRO GHOST",            url:"https://store.steampowered.com/app/4653490/BRO_GHOST/" },
+  { n:27, name:"Entity Research Group",url:"https://store.steampowered.com/app/4038080/Entity_Research_Group/" },
+  { n:29, name:"Endless Shift",        url:"https://store.steampowered.com/app/3268130/Endless_Shift/" },
+  { n:30, name:"Platform Anomaly",     url:"https://store.steampowered.com/app/3981970/Platform_Anomaly/" },
+  { n:31, name:"FEARMATES",            url:"https://store.steampowered.com/app/4132290/FEARMATES/" },
+  { n:32, name:"Soul Hunter",          url:"https://store.steampowered.com/app/4277590/Soul_Hunter/" },
+];
+
+/* ── TYPEWRITER ──────────────────────────────────────────── */
+function typewriter(el, segments, speed = 42) {
+  // segments: array of { text, italic }
+  // builds the h1 character by character, respecting <em> for italic parts
+  return new Promise(resolve => {
+    // flatten into char list with style info
+    const chars = [];
+    segments.forEach(seg => {
+      [...seg.text].forEach(ch => chars.push({ ch, italic: !!seg.italic }));
+    });
+
+    let i = 0;
+    const cursor = document.createElement('span');
+    cursor.className = 'tw-cursor';
+    cursor.style.height = '0.8em';
+    el.innerHTML = '';
+    el.appendChild(cursor);
+
+    // current open <em> node
+    let curNode = null;
+    let lastItalic = null;
+
+    function tick() {
+      if (i >= chars.length) {
+        // hide cursor after done, with a small pause
+        setTimeout(() => { cursor.style.opacity = '0'; cursor.style.animation = 'none'; resolve(); }, 900);
+        return;
+      }
+      const { ch, italic } = chars[i];
+
+      // Handle line breaks
+      if (ch === '\n') {
+        el.insertBefore(document.createElement('br'), cursor);
+        curNode = null;
+        lastItalic = null;
+      } else if (italic !== lastItalic || curNode === null) {
+        // start new text node or em
+        if (italic) {
+          const em = document.createElement('em');
+          el.insertBefore(em, cursor);
+          curNode = em;
+        } else {
+          curNode = document.createTextNode('');
+          el.insertBefore(curNode, cursor);
+        }
+        lastItalic = italic;
+      }
+
+      if (ch !== '\n') {
+        if (italic) {
+          curNode.textContent += ch;
+        } else {
+          curNode.nodeValue += ch;
+        }
+      }
+
+      i++;
+      // slight random jitter for realism
+      const jitter = Math.random() * 28;
+      setTimeout(tick, speed + jitter);
+    }
+
+    tick();
+  });
+}
+
+/* ── TILE BUILDER ─────────────────────────────────────────── */
+function nameFontSize(name) {
+  // Count "visual weight" — uppercase chars count as 1.4x
+  const weight = [...name].reduce((acc, ch) => acc + (ch === ch.toUpperCase() && ch.match(/[A-ZА-ЯЁ]/) ? 1.4 : 1), 0);
+  if (weight <= 8)  return '19px';
+  if (weight <= 14) return '16px';
+  if (weight <= 20) return '14px';
+  if (weight <= 30) return '12px';
+  return '10.5px';
+}
+
+let globalN = 1;
+
+function buildList(games, containerId, isSoon) {
+  const ul = document.getElementById(containerId);
+  games.forEach(g => {
+    const li = document.createElement('li');
+    li.className = 'game-item' + (isSoon ? ' soon' : '');
+
+    const a = document.createElement('a');
+    a.className = 'game-link';
+    a.href = g.url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+
+    a.innerHTML = `
+      <span class="game-num">${globalN++}</span>
+      <span class="game-name" style="font-size:${nameFontSize(g.name)}">${g.name}</span>
+      <div class="tile-footer">
+        ${isSoon ? '<span class="badge">Скоро</span>' : '<span></span>'}
+        <span class="arrow">→</span>
+      </div>
+    `;
+
+    li.appendChild(a);
+    ul.appendChild(li);
+  });
+}
+
+/* ── SCROLL REVEAL ────────────────────────────────────────── */
+function initScrollReveal() {
+  const items = document.querySelectorAll('.game-item');
+  const sectionLabels = document.querySelectorAll('.section-label');
+
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.08, rootMargin: '0px 0px -30px 0px' });
+
+  // Staggered reveal for game items
+  items.forEach((item, idx) => {
+    item.style.transitionDelay = `${Math.min(idx * 38, 300)}ms`;
+    observer.observe(item);
+  });
+
+  // Section labels fade in
+  const labelObserver = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.style.animation = 'fadeUp .6s cubic-bezier(.22,.68,0,1.1) forwards';
+        labelObserver.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.1 });
+
+  sectionLabels.forEach(el => labelObserver.observe(el));
+}
+
+/* ── FOOTER REVEAL ────────────────────────────────────────── */
+function initFooter() {
+  const footer = document.querySelector('footer');
+  footer.style.opacity = '0';
+  footer.style.transition = 'opacity .8s ease';
+  const obs = new IntersectionObserver(entries => {
+    entries.forEach(e => { if (e.isIntersecting) { footer.style.opacity = '1'; obs.unobserve(footer); } });
+  }, { threshold: 0.2 });
+  obs.observe(footer);
+}
+
+/* ── INIT ─────────────────────────────────────────────────── */
+window.addEventListener('DOMContentLoaded', async () => {
+  // Fade body in
+  requestAnimationFrame(() => document.body.classList.add('ready'));
+
+  // Build lists first (hidden, will be revealed by scroll observer)
+  buildList(released, 'released', false);
+  buildList(soon,     'soon',     true);
+
+  // Init scroll reveal
+  initScrollReveal();
+  initFooter();
+
+  // Typewriter on h1 — starts after eyebrow fades in (~300ms)
+  const heroEl = document.getElementById('hero-title');
+  // h1 is already fading in via CSS animation; we start typing ~400ms after
+  await new Promise(r => setTimeout(r, 420));
+  await typewriter(heroEl, [
+    { text: 'Игры,\nв которые\nстрашно', italic: false },
+    { text: ' одному',                    italic: true  },
+  ], 38);
+});
+</script>
+</body>
+</html>
